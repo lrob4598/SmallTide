@@ -4,6 +4,8 @@ Start here, Neon and Codex. This index reconciles the November 28, 2026 Apollo q
 
 ## Which build?
 
+**Integration update, 2026-11-29.** The [#6 evidence merge](https://github.com/lrob4598/SmallTide/commit/60b97cbeba2237e6afdaa95f8337cb859fa6f5e0) preceded the [#7 build merge](https://github.com/lrob4598/SmallTide/commit/bea6c30febf05dc0bcd5054a5ccbd54ad0caac65). The public `main` checked for this update is `bea6c30febf05dc0bcd5054a5ccbd54ad0caac65`; its README links both this index and the Apollo build record. Neither merge authorizes a release, deployment, default change or GPU trial. The experimental resize branch remains separate.
+
 | State | Source and scope |
 |---|---|
 | Public base | Fork `main` and upstream `raspy135/SmallTide` at `9be9d27bee08a1372c1d5e53592e9914efb6c6bb` at review. This is the merge base for both private revisions. |
@@ -52,7 +54,21 @@ The 119-member return ZIP was checked against its internal SHA-256 manifest. Pub
 | #2 coding approvals | [warm-contract-v2-offcard-01](evidence/runbook-coding.json) | Eight archived approvals exhausted 24 tokens without visible output. Frozen v2 scorer passed its CPU tests. An actual warm v2 approval is required before comparing policies. |
 | #5 title | [title-cpu-47e2c21ce74a](evidence/runbook-title.json) | Installed caller passed on an isolated local profile and mocked transport. The active default is hosted, without a local title pin. Neither active-route gate is cleared; not shipped. |
 
-**Runbook gate `P0-20261129-0611-EST` — reviewed; integration pending.** At the start of the cycle, the [evidence head](https://github.com/lrob4598/SmallTide/commit/73e882622d1df79357098c4b08839dd6cee4dd2c) and [build head](https://github.com/lrob4598/SmallTide/commit/8e584fd13dd8d0309d4dcd44aa8f1e30a923cbb5) matched the runbook. Both PRs were open drafts reported mergeable against `main` at `9be9d27`; this is not approval or a prediction of mergeability after the first merge. The smoke-link cleanup belongs here in PR #6, not in build source. Reuse the archived build and smoke; do not rerun them. Start the standalone #1 branch only from the verified post-#7 `main`. No assigned hardware window or production deployment is implied.
+**Historical checkpoint `P0-20261129-0611-EST` — superseded by the integration update above.** At that checkpoint the evidence and build PRs were still open drafts against `9be9d27`. Reuse the archived build and smoke evidence; do not treat it as a new GPU test or deployment approval.
+
+### Current issue gates · 2026-11-29
+
+Systems coordinates engineering and GPU scheduling. The issues below had no GitHub assignees when checked; the named coordination role is not a GitHub assignment. The reserved GPU order remains [#1 → #3 → #2](https://github.com/lrob4598/SmallTide/issues/4#issuecomment-7255107237), subject to a newer Systems decision.
+
+| Issue | Current result and next gate | Evidence |
+|---|---|---|
+| [#1: KV admission](https://github.com/lrob4598/SmallTide/issues/1) | Candidate passed 20/20 CPU admission tests and 29/29 model-library tests; baseline passed 7/20 admission tests. At the latest local checkpoint it was uncommitted: freeze it, then independently review and run full-workspace and candidate tool-call checks against that exact revision before hardware. Hardware qualification, rollback qualification and rollout approval are separate and remain open. | [CPU gate and limitations](https://github.com/lrob4598/SmallTide/issues/1#issuecomment-7255213752) |
+| [#2: warm coding](https://github.com/lrob4598/SmallTide/issues/2) | Off-card scorer checks passed; obtain a valid approval on the actual warm fixture before comparing policies. | [Coding off-card gate](evidence/runbook-coding.json) |
+| [#3: shrink guard](https://github.com/lrob4598/SmallTide/issues/3) | Measure request-time shrink eligibility and price the approval and resumed turn together in a Systems-coordinated GPU window. | [Prior approval and agent evidence](evidence/earlier-runs.md) |
+| [#4: direct V reader](https://github.com/lrob4598/SmallTide/issues/4) | The candidate failed the compiler spill gate and was removed from the GPU queue. Closing the issue requires owner confirmation that the rejected candidate exhausts its scope. | [Compile gate](evidence/runbook-compile.md) |
+| [#5: title bypass](https://github.com/lrob4598/SmallTide/issues/5) | The installed caller passed in an isolated profile with mocked transport. Verify a valid title request and `cache_prompt: false` on the actual active local route before considering it shipped. | [Isolated profile gate](evidence/runbook-title.json) |
+
+The next engineering and GPU gates are coordinated by Systems; no hardware reservation or rollout is asserted here.
 
 1. [Reserve-floor admission](https://github.com/lrob4598/SmallTide/issues/1): refuse before changing mappings, free pages, lost flags or expert capacity.
 2. [Warm sustained coding](https://github.com/lrob4598/SmallTide/issues/2): repair approval calibration, then compare seconds through passing tests and p95 gaps.
