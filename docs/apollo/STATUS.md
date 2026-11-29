@@ -50,6 +50,7 @@ The 119-member return ZIP was checked against its internal SHA-256 manifest. Pub
 
 | Off-card gate | Run and evidence | Disposition |
 |---|---|---|
+| #1 admission | [kv-admission-cpu-20261129](https://github.com/lrob4598/SmallTide/issues/1#issuecomment-7255213752) | Local CPU candidate passed 20/20 admission tests (baseline: 7/20), including four populated-lane exact-fit/one-short pairs. Hardware and rollback not qualified. |
 | #4 direct V reader | [qf4-20261129-a / -b](evidence/runbook-compile.md) | Reject this candidate: compiler-reported VGPR spills increased from 1 to 133. No GPU trial. |
 | #2 coding approvals | [warm-contract-v2-offcard-01](evidence/runbook-coding.json) | Eight archived approvals exhausted 24 tokens without visible output. Frozen v2 scorer passed its CPU tests. An actual warm v2 approval is required before comparing policies. |
 | #5 title | [title-cpu-47e2c21ce74a](evidence/runbook-title.json) | Installed caller passed on an isolated local profile and mocked transport. The active default is hosted, without a local title pin. Neither active-route gate is cleared; not shipped. |
