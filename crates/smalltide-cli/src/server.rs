@@ -1881,6 +1881,23 @@ fn engine_worker_loop(
     }
 }
 
+fn shrink_guard_enabled() -> bool {
+    std::env::var("SMALLTIDE_SHRINK_GUARD")
+        .map(|value| matches!(value.trim(), "1" | "true" | "TRUE" | "on" | "ON"))
+        .unwrap_or(false)
+}
+
+fn should_request_time_shrink(
+    elastic_init: usize,
+    prompt_len: usize,
+    cache_prompt: bool,
+    guard_enabled: bool,
+) -> bool {
+    (cache_prompt || !guard_enabled)
+        && elastic_init > 0
+        && prompt_len.saturating_add(2048) <= elastic_init
+}
+
 /// Prefills a request's prompt on `lane` (reusing the prefix cache per `plan`) and samples its
 /// first token. `None` if it failed (the error was sent to the client).
 #[allow(clippy::too_many_arguments)]
@@ -1940,7 +1957,12 @@ fn admit(
         }
     };
     let elastic_init = engine.elastic_kv_initial_positions();
-    if elastic_init > 0 && prompt_ids.len() + 2048 <= elastic_init {
+    if should_request_time_shrink(
+        elastic_init,
+        prompt_ids.len(),
+        cache_prompt,
+        shrink_guard_enabled(),
+    ) {
         if let Err(e) = engine.maybe_shrink_kv_pool() {
             eprintln!("[kv-elastic] shrink warning: {e}");
         }
@@ -2964,5 +2986,25 @@ mod loop_detect_tests {
         let normal: Vec<u32> = (0..1024).collect();
         assert_eq!(detect_loop(&normal, true, false), None);
         assert_eq!(detect_loop(&normal, false, false), None);
+    }
+}
+
+#[cfg(test)]
+mod shrink_guard_tests {
+    use super::should_request_time_shrink;
+
+    #[test]
+    fn guard_off_preserves_request_time_shrink_eligibility() {
+        assert!(should_request_time_shrink(4096, 2048, true, false));
+        assert!(should_request_time_shrink(4096, 2048, false, false));
+        assert!(!should_request_time_shrink(4096, 2049, false, false));
+        assert!(!should_request_time_shrink(0, 0, true, false));
+    }
+
+    #[test]
+    fn guard_on_preserves_the_cache_bypass_request_pool() {
+        assert!(!should_request_time_shrink(4096, 512, false, true));
+        assert!(should_request_time_shrink(4096, 2048, true, true));
+        assert!(!should_request_time_shrink(4096, 2049, true, true));
     }
 }
