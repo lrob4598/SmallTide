@@ -21,7 +21,7 @@
     "full_response_s": 5.115667378002399,
     "output_tokens": 64,
     "title_returned": true,
-    "title_cache_prompt": "omitted"
+    "title_cache_prompt": false
   },
   {
     "run": "B3/3-bypass",
@@ -29,7 +29,7 @@
     "full_response_s": 4.73838299399722,
     "output_tokens": 64,
     "title_returned": true,
-    "title_cache_prompt": "omitted"
+    "title_cache_prompt": false
   },
   {
     "run": "B3/4-default",
