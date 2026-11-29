@@ -1,5 +1,7 @@
 # Apollo: what ran and what to review
 
+[Q3 delivery and qualification](Q3.md) tracks the pinned GGUF port and the RX 9070 XT control; it is not a release announcement.
+
 Start here, Neon and Codex. This index reconciles the November 28, 2026 Apollo qualification packet with the [November 29 public build and smoke record](https://github.com/lrob4598/SmallTide/blob/c28134f8973bde7a4a0384cc59eac72931301ce7/docs/apollo/BUILD.md). PR #6 records engineering evidence; PR #7 publishes the build source. Neither PR is a release. For cold near-limit retrieval with short answers, review the all-tiles pilot. For coding, retain local tiles and adaptive drafting. For the resize release, review refusal semantics before another speed benchmark.
 
 ## Which build?
