@@ -166,6 +166,26 @@ impl KvPool {
         self.n_pages
     }
 
+    #[cfg(test)]
+    pub(crate) fn ownership(
+        &self,
+    ) -> (
+        Vec<u32>,
+        Vec<(Vec<Vec<Option<u32>>>, Vec<Vec<u32>>, Vec<Vec<Option<u32>>>)>,
+        Vec<bool>,
+        Vec<bool>,
+    ) {
+        (
+            self.free.clone(),
+            self.lanes
+                .iter()
+                .map(|l| (l.local_slots.clone(), l.global_slots.clone(), l.drafter_slots.clone()))
+                .collect(),
+            self.pinned.clone(),
+            self.lost.clone(),
+        )
+    }
+
     pub fn pages_free(&self) -> usize {
         self.free.len()
     }
@@ -304,6 +324,41 @@ impl KvPool {
                 }
             }
         }
+    }
+
+    /// Project `release(lane, if replace { 0 } else { pos })` without touching the pager.
+    /// Even an omitted drafter can retain live ring pages, unavailable to the target layers.
+    pub(crate) fn restore_demand(&self, lane: usize, pos: usize, replace: bool, drafter: bool) -> (usize, usize) {
+        let required = NUM_GLOBAL_LAYERS * pos.div_ceil(PAGE_POS)
+            + NUM_LOCAL_LAYERS * ring_logical_pages(pos.saturating_sub(LOCAL_WINDOW), pos, self.local_ring_pages).len()
+            + if drafter {
+                NUM_DFLASH2_LAYERS
+                    * ring_logical_pages(pos.saturating_sub(DFLASH2_WINDOW), pos, self.drafter_ring_pages).len()
+            } else {
+                0
+            };
+        let owned = self.lanes[lane].total_pages();
+        if replace || pos == 0 {
+            return (required, owned);
+        }
+        let retained = self.snapshot_pages(lane, pos, true);
+        let kept = retained.total_pages();
+        let unused = if drafter {
+            0
+        } else {
+            retained.drafter.iter().map(Vec::len).sum()
+        };
+        (required - (kept - unused), owned - kept)
+    }
+
+    /// The allocator may reclaim whole idle neighbours, never the requesting lane.
+    pub(crate) fn reclaimable(&self, lane: usize) -> usize {
+        self.lanes
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != lane && !self.pinned[*i])
+            .map(|(_, state)| state.total_pages())
+            .sum()
     }
 
     /// Counts how many additional physical pages are needed for `lane` to cover:

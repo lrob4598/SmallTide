@@ -464,6 +464,9 @@ pub(crate) fn alloc_layer_states<B: ComputeBackend>(
     Ok(layer_states)
 }
 
+#[cfg(test)]
+mod admission_tests;
+
 impl<B: ComputeBackend> Inkling2Engine<B> {
     /// `kv_pool_pages`: unified hybrid paged KV pool of that many single-layer pages (each 256
     /// positions), shared across all 40 local layers, 8 global layers, and DFlash 2 (when attached);
@@ -931,8 +934,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         if self.kv_pool.is_some() {
             // If `global == true`, drop everything first so fresh contiguous pages are allocated.
             // If `global == false`, keep the existing `[0, snap.pos)` global pages intact.
-            self.kv_release(lane, if global { 0 } else { snap.pos })?;
-            self.kv_ensure_snapshot(lane, snap.pos, dflash2_paged)?;
+            self.kv_ensure_snapshot(lane, snap.pos, global, dflash2_paged)?;
             let (bufs, pages) = {
                 let (pool, bufs) = self.kv_pool.as_ref().unwrap();
                 (*bufs, pool.snapshot_pages(lane, snap.pos, dflash2_paged))
@@ -2341,23 +2343,30 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         }
     }
 
-    /// Tries to grow the elastic KV pool by at least `need_extra` single-layer pages (in 512-page /
-    /// ~212 MiB steps so multi-agent sessions resize at most 1-2 times instead of thrashing every 64 pages).
-    /// Returns `Ok(true)` if the pool grew.
-    fn try_grow_elastic_kv(&mut self, need_extra: usize) -> Result<bool> {
+    /// Secure the whole request before touching mappings. The resize path checks the existing
+    /// expert floor before it releases any buffers; never submit a capped, insufficient target.
+    fn kv_admit(&mut self, lane: usize, missing: usize, released: usize) -> Result<bool> {
+        let pool = &self.kv_pool.as_ref().unwrap().0;
+        let free = pool.pages_free() + released;
+        if missing <= free {
+            return Ok(true);
+        }
+        let shortfall = (missing - free).saturating_sub(pool.reclaimable(lane));
+        if shortfall == 0 {
+            return Ok(true);
+        }
         let Some((_, max_pages, _)) = self.elastic_kv else {
             return Ok(false);
         };
-        let cur_pages = match self.kv_pool.as_ref() {
-            Some((pool, _)) => pool.pages_total(),
-            None => return Ok(false),
-        };
-        if cur_pages >= max_pages || need_extra == 0 {
+        let cur = pool.pages_total();
+        if shortfall > max_pages.saturating_sub(cur) {
             return Ok(false);
         }
-        const GROW_STEP: usize = 512;
-        let min_target = (cur_pages + need_extra).max(cur_pages + GROW_STEP);
-        let target = min_target.next_multiple_of(256).min(max_pages);
+        let target = cur
+            .saturating_add(shortfall.max(512))
+            .checked_next_multiple_of(256)
+            .unwrap_or(usize::MAX)
+            .min(max_pages);
         self.resize_kv_pool(target)
     }
 
@@ -2373,22 +2382,21 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
             return Ok(());
         }
         let (b, s) = (self.backend.clone(), self.tide.compute_stream);
-        let ok = {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            pool.ensure_local(&*b, lane, single_layer, lo, hi, s)?
-        };
-        if ok {
-            return Ok(());
-        }
-        let missing = self
-            .kv_pool
-            .as_ref()
-            .unwrap()
-            .0
-            .missing_pages(lane, 0, Some((lo, hi, single_layer)), None);
-        if self.try_grow_elastic_kv(missing)? {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            if pool.ensure_local(&*b, lane, single_layer, lo, hi, s)? {
+        if hi <= self.lane_max_seq[lane] {
+            let missing = self
+                .kv_pool
+                .as_ref()
+                .unwrap()
+                .0
+                .missing_pages(lane, 0, Some((lo, hi, single_layer)), None);
+            if self.kv_admit(lane, missing, 0)?
+                && self
+                    .kv_pool
+                    .as_mut()
+                    .unwrap()
+                    .0
+                    .ensure_local(&*b, lane, single_layer, lo, hi, s)?
+            {
                 return Ok(());
             }
         }
@@ -2417,22 +2425,21 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
             return Ok(());
         }
         let (b, s) = (self.backend.clone(), self.tide.compute_stream);
-        let ok = {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            pool.ensure_drafter(&*b, lane, None, lo, hi, s)?
-        };
-        if ok {
-            return Ok(());
-        }
-        let missing = self
-            .kv_pool
-            .as_ref()
-            .unwrap()
-            .0
-            .missing_pages(lane, 0, None, Some((lo, hi, None)));
-        if self.try_grow_elastic_kv(missing)? {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            if pool.ensure_drafter(&*b, lane, None, lo, hi, s)? {
+        if hi <= self.lane_max_seq[lane] {
+            let missing = self
+                .kv_pool
+                .as_ref()
+                .unwrap()
+                .0
+                .missing_pages(lane, 0, None, Some((lo, hi, None)));
+            if self.kv_admit(lane, missing, 0)?
+                && self
+                    .kv_pool
+                    .as_mut()
+                    .unwrap()
+                    .0
+                    .ensure_drafter(&*b, lane, None, lo, hi, s)?
+            {
                 return Ok(());
             }
         }
@@ -2450,10 +2457,22 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
     }
 
     /// Ensures all live local, global, and (optional) DFlash 2 pages for a snapshot restore at `pos`.
-    fn kv_ensure_snapshot(&mut self, lane: usize, pos: usize, with_drafter: bool) -> Result<()> {
-        if pos == 0 || self.kv_pool.is_none() {
-            return Ok(());
+    fn kv_ensure_snapshot(&mut self, lane: usize, pos: usize, replace: bool, with_drafter: bool) -> Result<()> {
+        let pool = &self.kv_pool.as_ref().unwrap().0;
+        if pos > self.lane_max_seq[lane] || pos.div_ceil(crate::kv_pager::PAGE_POS) > pool.max_global_pages() {
+            return Err(smalltide_core::SmallTideError::Backend {
+                backend: "engine",
+                message: format!("KV snapshot outside lane {lane} range at position {pos}"),
+            });
         }
+        let (missing, released) = pool.restore_demand(lane, pos, replace, with_drafter);
+        if !self.kv_admit(lane, missing, released)? {
+            return Err(smalltide_core::SmallTideError::Backend {
+                backend: "engine",
+                message: format!("cannot admit KV snapshot for lane {lane} at position {pos}"),
+            });
+        }
+        self.kv_release(lane, if replace { 0 } else { pos })?;
         self.kv_ensure(lane, pos)?;
         let loc_lo = pos.saturating_sub(crate::kv_pager::LOCAL_WINDOW);
         self.kv_ensure_local(lane, None, loc_lo, pos)?;
@@ -2683,25 +2702,15 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         if end > self.lane_max_seq[lane] {
             return Ok(false);
         }
-        let ok = {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            pool.ensure_global(&*b, lane, end, s)?
-        };
-        if ok {
-            return Ok(true);
+        let pool = &self.kv_pool.as_ref().unwrap().0;
+        if end.div_ceil(crate::kv_pager::PAGE_POS) > pool.max_global_pages() {
+            return Ok(false);
         }
-        // Try growing elastic KV if enabled and below max_pages.
-        let still_need = self
-            .kv_pool
-            .as_ref()
-            .unwrap()
-            .0
-            .missing_pages(lane, end, None, None);
-        if self.try_grow_elastic_kv(still_need)? {
-            let (pool, _) = self.kv_pool.as_mut().unwrap();
-            return pool.ensure_global(&*b, lane, end, s);
+        let missing = pool.missing_pages(lane, end, None, None);
+        if !self.kv_admit(lane, missing, 0)? {
+            return Ok(false);
         }
-        Ok(false)
+        self.kv_pool.as_mut().unwrap().0.ensure_global(&*b, lane, end, s)
     }
 
     /// Returns `lane`'s KV pages past position `keep` to the pool (all pages when `keep == 0`).

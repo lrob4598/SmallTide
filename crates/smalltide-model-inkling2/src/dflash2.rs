@@ -148,6 +148,68 @@ pub struct DFlash2Drafter<B: ComputeBackend> {
 }
 
 impl<B: ComputeBackend> DFlash2Drafter<B> {
+    // Weightless paged attachment for the host-only snapshot tests. No kernels run.
+    #[cfg(test)]
+    pub(crate) fn snapshot_fixture(backend: Arc<B>, z: DeviceBuf) -> Self {
+        let matrix = || Fp8MatrixGpu {
+            data: z,
+            row_scales: z,
+            n_rows: 0,
+            k_cols: 0,
+            is_bf16: false,
+        };
+        Self {
+            backend,
+            fc: std::array::from_fn(|_| matrix()),
+            hidden_norm: z,
+            layers: vec![],
+            norm_w: z,
+            mask_embed_gpu: z,
+            sel_hidden_proj: matrix(),
+            pred_cb: vec![],
+            succ_cb: vec![],
+            vocab: 0,
+            max_seq: 0,
+            chunk: 0,
+            sc: Scratch {
+                anchor_in: z,
+                res: z,
+                xn: z,
+                xn_conv: z,
+                tmp: z,
+                conv_coeff: z,
+                q: z,
+                kb: z,
+                vb: z,
+                att: z,
+                part_o: z,
+                part_m: z,
+                part_l: z,
+                g: z,
+                u: z,
+                ctx_c: z,
+                ctx_tmp: z,
+                ctx_k: z,
+                ctx_v: z,
+                base: z,
+                part_val: z,
+                part_idx: z,
+                sel_out: z,
+                topk_val: z,
+                topk_idx: z,
+                h_proj: z,
+                pinned: PinnedBuf { id: 0, size_bytes: 0 },
+            },
+            vram_bytes: 0,
+            lane: 0,
+            paged: true,
+            v_q4: false,
+            ring_slots: 0,
+            page_tables: None,
+            lanes_count: 1,
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn load(
         backend: Arc<B>,
