@@ -2,6 +2,23 @@
 
 **Adaptive native-weight multimodal MoE inference for [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) (30B total / 3.8B active, text + vision) on a single 16 GB AMD Radeon RX 9070 XT on Windows and Linux.**
 
+## Apollo Linux build (this fork)
+
+This fork of [raspy135/SmallTide](https://github.com/raspy135/SmallTide) publishes the source used on Apollo. Its engine change is narrow: repeated tokens inside structured tool arguments no longer trigger the repetition detector. For example, a valid SQL statement can contain 32 consecutive placeholders. The normal loop checks outside tool calls remain active. This change does **not** guarantee that every generated tool call is valid JSON.
+
+Apollo tested an RX 9070 XT (16 GB) with Inkling-2-Mini, native NVFP4/MXFP8 experts, k8v4, the monitor profile, local V tiles, chunk 512 and adaptive DFlash. For Linux with Rust, ROCm `hipcc`, and device access, build and run the reviewed source as follows:
+
+```bash
+git clone https://github.com/lrob4598/SmallTide.git
+cd SmallTide
+git switch --detach 955fd49be243e82837d0b9c1179fa3df795cf81b
+SMALLTIDE_HIP_ARCH=gfx1201 cargo build --release -p smalltide-cli
+bash smalltide.sh setup                 # downloads weights and packs experts on a new installation
+bash smalltide.sh serve .env.monitor
+```
+
+The [Apollo build record](docs/apollo/BUILD.md) separates the public-clone smoke test from the historical benchmarks. The BIRCH near-128K prefill result (about 223 s with local tiles versus 113 s with all tiles) came from private commit `0474f40f252800ea9dbe7df6ed178ee6d5de2558`, **not** a timing run on this public commit. The Windows and community results below are retained upstream measurements, not Apollo results. The experimental resize repair is not in this build.
+
 ![The live expert map while the server decodes at 66 tokens a second: token routes climbing through the 48 layers, resident experts, rescues and background loads](docs/expert-map.png)
 
 *The live expert map (`http://127.0.0.1:8000/expert-map`) during a decode: each token's route through the 48 layers, the experts that are on the card, and the ones rescued or loaded in the background.*
