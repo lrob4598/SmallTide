@@ -46,6 +46,12 @@ The 119-member return ZIP was checked against its internal SHA-256 manifest. Pub
 
 ## Next decisions
 
+| Off-card gate | Run and evidence | Disposition |
+|---|---|---|
+| #4 direct V reader | [qf4-20261129-a / -b](evidence/runbook-compile.md) | Reject this candidate: compiler-reported VGPR spills increased from 1 to 133. No GPU trial. |
+| #2 coding approvals | [warm-contract-v2-offcard-01](evidence/runbook-coding.json) | Eight archived approvals exhausted 24 tokens without visible output. Frozen v2 scorer passed its CPU tests. An actual warm v2 approval is required before comparing policies. |
+| #5 title | [title-cpu-47e2c21ce74a](evidence/runbook-title.json) | Installed caller passed on an isolated local profile and mocked transport. The active default is hosted, without a local title pin. Neither active-route gate is cleared; not shipped. |
+
 **Runbook gate `P0-20261129-0611-EST` — reviewed; integration pending.** At the start of the cycle, the [evidence head](https://github.com/lrob4598/SmallTide/commit/73e882622d1df79357098c4b08839dd6cee4dd2c) and [build head](https://github.com/lrob4598/SmallTide/commit/8e584fd13dd8d0309d4dcd44aa8f1e30a923cbb5) matched the runbook. Both PRs were open drafts reported mergeable against `main` at `9be9d27`; this is not approval or a prediction of mergeability after the first merge. The smoke-link cleanup belongs here in PR #6, not in build source. Reuse the archived build and smoke; do not rerun them. Start the standalone #1 branch only from the verified post-#7 `main`. No assigned hardware window or production deployment is implied.
 
 1. [Reserve-floor admission](https://github.com/lrob4598/SmallTide/issues/1): refuse before changing mappings, free pages, lost flags or expert capacity.
