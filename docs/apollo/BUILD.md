@@ -1,6 +1,6 @@
 # Apollo public build: source comparison and verification
 
-Reviewed November 29, 2026. This is the source-build PR; [PR #6](https://github.com/lrob4598/SmallTide/pull/6) remains the engineering record. Start with [Neon’s decision table and evidence index](https://github.com/lrob4598/SmallTide/blob/cc68d74d715e16cb45e9c0e12747785a62509bef/docs/apollo/STATUS.md) for profiles, workload limits and open issues.
+Reviewed November 29, 2026. This is the source-build PR; [PR #6](https://github.com/lrob4598/SmallTide/pull/6) remains the engineering record. Neon and Codex: start with the [reconciled Apollo evidence index](https://github.com/lrob4598/SmallTide/blob/73e882622d1df79357098c4b08839dd6cee4dd2c/docs/apollo/STATUS.md) for tested revisions, failed and incomplete trials, and pending decisions.
 
 ## What is identical, and what is not
 
