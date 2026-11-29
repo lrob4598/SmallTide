@@ -462,11 +462,14 @@ fn loop_detect_enabled() -> bool {
         .unwrap_or(true)
 }
 
-/// Checks the tail of `tokens` for either an exact periodic loop (`1..=256` tokens, covering
-/// single-token spam up to 1-paragraph repeats) or (outside tool-call JSON) a fuzzy near-exact
-/// paragraph loop (8-grams in the trailing 256 tokens that already appeared >= 2 times in the
-/// preceding 768 tokens, so 2-copy before/after diffs never false-positive).
+/// Outside tool-call JSON, checks for an exact periodic loop (`1..=256` tokens) or a fuzzy
+/// near-exact paragraph loop (8-grams in the trailing 256 tokens that already appeared >= 2
+/// times in the preceding 768 tokens, so 2-copy before/after diffs never false-positive).
 fn detect_loop(tokens: &[u32], in_thinking: bool, in_tool_call: bool) -> Option<LoopHit> {
+    // Tool arguments can legitimately contain long exact and fuzzy repetitions.
+    if in_tool_call {
+        return None;
+    }
     let n = tokens.len();
     if n < 16 {
         return None;
@@ -2878,6 +2881,29 @@ fn handle_client(mut stream: TcpStream, cmd_tx: Sender<EngineCommand>) {
 #[cfg(test)]
 mod loop_detect_tests {
     use super::{detect_loop, LoopHit};
+
+    #[test]
+    fn repeated_sql_placeholders_in_tool_json_do_not_trigger_loop() {
+        use crate::chat_format::{AnswerEvent, AnswerParser, TOK_END_MESSAGE};
+
+        let mut parser = AnswerParser::new_forced_tool("query");
+        let mut tokens = Vec::new();
+        assert!(parser.feed(10, br#"{"name":"query","args":{"sql":"SELECT * FROM t WHERE id IN (?"#, false).is_empty());
+        tokens.push(10);
+        // Synthetic token IDs model the same two-token `,?` repetition, not a tokenizer trace.
+        for _ in 0..8 {
+            for (id, bytes) in [(11, b",".as_slice()), (12, b"?".as_slice())] {
+                assert!(parser.feed(id, bytes, false).is_empty());
+                tokens.push(id);
+                assert!(parser.in_tool_call());
+                assert_eq!(detect_loop(&tokens, false, parser.in_tool_call()), None);
+            }
+        }
+        assert_eq!(detect_loop(&tokens, false, false), Some(LoopHit::Exact { period: 2, repeats: 8 }));
+        assert!(parser.feed(13, br#")"}}"#, false).is_empty());
+        let events = parser.feed(TOK_END_MESSAGE, b"", true);
+        assert!(matches!(&events[..], [AnswerEvent::ToolCall { name, arguments }] if name == "query" && arguments.contains("?,?,?,?,?,?,?,?,?")));
+    }
 
     #[test]
     fn catches_single_token_and_short_phrase_loops() {
