@@ -1,0 +1,50 @@
+[
+  {
+    "run": "B3/0-direct",
+    "reused": 78516,
+    "full_response_s": 0.5422993739994126,
+    "output_tokens": 64,
+    "title_returned": null,
+    "title_cache_prompt": null
+  },
+  {
+    "run": "B3/1-default",
+    "reused": 22893,
+    "full_response_s": 80.23304931899838,
+    "output_tokens": 64,
+    "title_returned": true,
+    "title_cache_prompt": "omitted"
+  },
+  {
+    "run": "B3/2-bypass",
+    "reused": 78516,
+    "full_response_s": 5.115667378002399,
+    "output_tokens": 64,
+    "title_returned": true,
+    "title_cache_prompt": false
+  },
+  {
+    "run": "B3/3-bypass",
+    "reused": 78516,
+    "full_response_s": 4.73838299399722,
+    "output_tokens": 64,
+    "title_returned": true,
+    "title_cache_prompt": false
+  },
+  {
+    "run": "B3/4-default",
+    "reused": 22893,
+    "full_response_s": 80.2371346689979,
+    "output_tokens": 64,
+    "title_returned": true,
+    "title_cache_prompt": "omitted"
+  },
+  {
+    "run": "B3/5-direct",
+    "reused": 78516,
+    "full_response_s": 0.5437544129999878,
+    "output_tokens": 64,
+    "title_returned": null,
+    "title_cache_prompt": null
+  }
+]

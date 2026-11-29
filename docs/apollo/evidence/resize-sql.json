@@ -1,0 +1,159 @@
+{
+  "matrices": [
+    {
+      "run": "run-birch-a2-01",
+      "build_only_pairs": 16,
+      "channel_differences": 0,
+      "chat": [
+        {
+          "id": "00-chat-deployed-json",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "01-chat-resize-sse",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "02-chat-resize-json",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "03-chat-deployed-sse",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "04-chat-deployed-sse",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "05-chat-resize-json",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "06-chat-resize-sse",
+          "pages": 4352,
+          "passed": true
+        },
+        {
+          "id": "07-chat-deployed-json",
+          "pages": 4352,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "run-cold-a2-01",
+      "build_only_pairs": 16,
+      "channel_differences": 0,
+      "chat": [
+        {
+          "id": "00-chat-deployed-json",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "01-chat-resize-sse",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "02-chat-resize-json",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "03-chat-deployed-sse",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "04-chat-deployed-sse",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "05-chat-resize-json",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "06-chat-resize-sse",
+          "pages": 1280,
+          "passed": false
+        },
+        {
+          "id": "07-chat-deployed-json",
+          "pages": 1280,
+          "passed": false
+        }
+      ]
+    }
+  ],
+  "card": {
+    "expanded-0": {
+      "pages": 1792,
+      "free": 139,
+      "nvfp4": 2281,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "expanded-1": {
+      "pages": 1792,
+      "free": 139,
+      "nvfp4": 2281,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "returned-0": {
+      "pages": 1280,
+      "free": 1280,
+      "nvfp4": 2331,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "returned-1": {
+      "pages": 1280,
+      "free": 1280,
+      "nvfp4": 2331,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "start": {
+      "pages": 1280,
+      "free": 1280,
+      "nvfp4": 2331,
+      "mxfp8": 321,
+      "active_lanes": 0
+    }
+  },
+  "floor": {
+    "start": {
+      "pages": 1280,
+      "free": 1280,
+      "nvfp4": 256,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "after-refusal": {
+      "pages": 1280,
+      "free": 0,
+      "nvfp4": 256,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "end": {
+      "pages": 1280,
+      "free": 1121,
+      "nvfp4": 256,
+      "mxfp8": 321,
+      "active_lanes": 0
+    },
+    "http_status": 500
+  }
+}
