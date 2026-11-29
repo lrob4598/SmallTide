@@ -1,0 +1,43 @@
+{
+  "run_id": "title-cpu-47e2c21ce74a",
+  "hermes_revision": "a428f5344f777ccafe389c79d5b09384abef1437",
+  "caller_sha256": {
+    "agent/title_generator.py": "5403a23e07c1405f3c0b9b623e1d58ae9a94620ac83315bd2599e8faeb618d22",
+    "agent/auxiliary_client.py": "7c7aafb024aea1df5a6d27ae1ad6a68bccf1d95431d17e78577b340debee5b14"
+  },
+  "fixture_only": true,
+  "changed_paths": [
+    "auxiliary.title_generation.extra_body.cache_prompt"
+  ],
+  "chat_unchanged": true,
+  "approved_approval_bypass_unchanged": true,
+  "cloud_profile_written": false,
+  "rollback_restored_fixture": true,
+  "scratch_removed": true,
+  "results": [
+    {
+      "mode": "baseline",
+      "caller": "agent.title_generator.generate_title",
+      "posts": 1,
+      "target": "mock loopback /v1/chat/completions",
+      "cache_prompt": "absent",
+      "parsed_expected_title": true
+    },
+    {
+      "mode": "candidate",
+      "caller": "agent.title_generator.generate_title",
+      "posts": 1,
+      "target": "mock loopback /v1/chat/completions",
+      "cache_prompt": false,
+      "parsed_expected_title": true
+    }
+  ],
+  "active_profile_class": "hosted OpenAI Codex default; no explicit title loopback pin",
+  "active_config_metadata_unchanged_across_test": true,
+  "active_gate1": "not qualified: route mismatch",
+  "gate2": "no qualifying ordinary active-route evidence found",
+  "historical_hardware_fixture_not_ordinary": [
+    "B3/2-bypass",
+    "B3/3-bypass"
+  ]
+}

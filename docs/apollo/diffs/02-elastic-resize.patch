@@ -1,0 +1,68 @@
+diff --git a/crates/smalltide-model-inkling2/src/engine.rs b/crates/smalltide-model-inkling2/src/engine.rs
+index 5e348c7..44526c4 100644
+--- a/crates/smalltide-model-inkling2/src/engine.rs
++++ b/crates/smalltide-model-inkling2/src/engine.rs
+@@ -2521,7 +2521,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
+     /// Resizes the unified hybrid paged KV pool to `new_pages` single-layer pages, trading VRAM
+     /// with the NVFP4 expert pool while preserving all live pages via GPU D2D copies.
+     fn resize_kv_pool(&mut self, new_pages: usize) -> Result<bool> {
+-        let Some((_, max_pages, max_nvfp4_slots)) = self.elastic_kv else {
++        let Some((init_pages, max_pages, max_nvfp4_slots)) = self.elastic_kv else {
+             return Ok(false);
+         };
+         let old_pages = match self.kv_pool.as_ref() {
+@@ -2542,17 +2542,8 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
+         let bytes_per_page = self.elastic_bytes_per_kv_page();
+         let nvfp4_slab = self.tide.nvfp4_layout.aligned_slab_bytes;
+         let (cur_n4, _cur_m8) = self.tide.pool_slots();
+-        let new_n4 = if new_pages > old_pages {
+-            let delta_bytes = (new_pages - old_pages) * bytes_per_page;
+-            let shrink_slots = delta_bytes.div_ceil(nvfp4_slab);
+-            if cur_n4.saturating_sub(shrink_slots) < 256 {
+-                return Ok(false);
+-            }
+-            cur_n4 - shrink_slots
+-        } else {
+-            let delta_bytes = (old_pages - new_pages) * bytes_per_page;
+-            let grow_slots = delta_bytes / nvfp4_slab;
+-            (cur_n4 + grow_slots).min(max_nvfp4_slots)
++        let Some(new_n4) = elastic_slot_target(init_pages, new_pages, max_nvfp4_slots, bytes_per_page, nvfp4_slab) else {
++            return Ok(false);
+         };
+ 
+         let t0 = Instant::now();
+@@ -5033,3 +5024,34 @@ mod tests {
+         }
+     }
+ }
++
++/// Charge the total expansion against the original byte budget. Rounding each
++/// intermediate allocation independently loses expert slots on every round trip.
++fn elastic_slot_target(base_pages: usize, pages: usize, base_slots: usize, page_bytes: usize, slab: usize) -> Option<usize> {
++    let borrowed = pages.checked_sub(base_pages)?.checked_mul(page_bytes)?;
++    let target = base_slots.checked_sub(borrowed.div_ceil(slab))?;
++    (pages == base_pages || target >= 256).then_some(target)
++}
++
++#[cfg(test)]
++mod elastic_capacity_tests {
++    use super::elastic_slot_target;
++    #[test]
++    fn round_trips_are_path_independent() {
++        for path in [&[1280,1792,2304,2816,1280][..], &[1280,2560,3072,1280][..]] {
++            for _ in 0..100 {
++                for &pages in path {
++                    let slots = elastic_slot_target(1280,pages,2346,434176,4481024).unwrap();
++                    let used = (pages-1280)*434176 + slots*4481024;
++                    assert!(used <= 2346*4481024 && 2346*4481024-used < 4481024);
++                    if pages == 1280 { assert_eq!(slots,2346); }
++                }
++            }
++        }
++    }
++    #[test]
++    fn refuses_growth_below_floor() {
++        assert_eq!(elastic_slot_target(10,11,256,1,1),None);
++        assert_eq!(elastic_slot_target(10,11,257,1,1),Some(256));
++    }
++}

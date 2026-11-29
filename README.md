@@ -1,5 +1,7 @@
 # SmallTide
 
+[Apollo engineering handoff: RX 9070 XT results, reviewed diffs, and open decisions](docs/apollo/STATUS.md)
+
 **Adaptive native-weight multimodal MoE inference for [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) (30B total / 3.8B active, text + vision) on a single 16 GB AMD Radeon RX 9070 XT on Windows and Linux.**
 
 ## Apollo Linux build (this fork)

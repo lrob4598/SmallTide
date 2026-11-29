@@ -1,0 +1,80 @@
+{
+  "run_id": "warm-contract-v2-offcard-01",
+  "rows": [
+    {
+      "id": "apollo-01/calibrate/04-edit-local-on/1-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "c767e54e1e504b6971fecba7282c8f14678650e4ba84a5650d097354eecb94d2"
+    },
+    {
+      "id": "apollo-01/calibrate/04-edit-local-on/2-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "8e082ed84cb812c4fd6bd8bd3952b23db31d7067f8480a5d6fa62fef635a3a8a"
+    },
+    {
+      "id": "apollo-01/calibrate/05-edit-local-on/1-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "bd86f9c9c48213787aec5dd9eb56a4aded76df3f3c61c21cf9f462741ab6e2dc"
+    },
+    {
+      "id": "apollo-01/calibrate/05-edit-local-on/2-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "99faf6d8981db968c13bd9b42f042ee66b6b22cd11f252863a5d3ef4fe7cc721"
+    },
+    {
+      "id": "apollo-01/calibrate/06-edit-local-on/1-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "0b12e912b8b6eddddb6bea89a6d60b0ba44ecef0dbf92e898374a6d3eb673a31"
+    },
+    {
+      "id": "apollo-01/calibrate/06-edit-local-on/2-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "8e55ac18e468cc0a31e7328077bf94e489dae8a3ff98056d15be2017cb0f1b8a"
+    },
+    {
+      "id": "apollo-01/calibrate/07-edit-local-on/1-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "96076681393f2b36d181cdbd3201f33cba4ac4ea6398034a771f5b09926687f1"
+    },
+    {
+      "id": "apollo-01/calibrate/07-edit-local-on/2-approval.json",
+      "completion_tokens": 24,
+      "visible_chars": 0,
+      "finish": "length",
+      "edit_correct": true,
+      "warm_valid": false,
+      "recording_sha256": "fcbbccfb0db456ffdd48dcd28d827f5737af4de04cfdf6a77a18ce795565f7e9"
+    }
+  ],
+  "v2": "512-token maximum; natural stop; visible APPROVED exactly; no function or tool call. No actual positive v2 response yet.",
+  "cpu_tests_passed": 4,
+  "contract_manifest_sha256": "89ce207365ed23f843ebdaf1c9c8ae3e42f6f27c394bcc29c52055504f136f53"
+}

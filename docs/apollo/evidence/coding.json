@@ -1,0 +1,242 @@
+{
+  "cold_58000": [
+    {
+      "run": "cold58-screen-draft-off/00-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.39560913600144,
+      "passed": true,
+      "decode_tps": 63.03683885365231,
+      "output_tokens": 662,
+      "p95_delta_s": 0.06840705699869432
+    },
+    {
+      "run": "cold58-screen-draft-off/01-local-off",
+      "arm": "local:off",
+      "elapsed_s": 69.22517115699884,
+      "passed": true,
+      "decode_tps": 57.59276255994707,
+      "output_tokens": 654,
+      "p95_delta_s": 0.03393959699315019
+    },
+    {
+      "run": "cold58-screen-draft-off/02-local-off",
+      "arm": "local:off",
+      "elapsed_s": 69.09835097700125,
+      "passed": true,
+      "decode_tps": 57.57557747533892,
+      "output_tokens": 654,
+      "p95_delta_s": 0.03378655500273453
+    },
+    {
+      "run": "cold58-screen-draft-off/03-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.87326689399924,
+      "passed": true,
+      "decode_tps": 62.590707206903716,
+      "output_tokens": 662,
+      "p95_delta_s": 0.0689662570002838
+    },
+    {
+      "run": "cold58-screen-draft-w4/00-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.44669412799703,
+      "passed": true,
+      "decode_tps": 63.10760498985121,
+      "output_tokens": 662,
+      "p95_delta_s": 0.06884179799817502
+    },
+    {
+      "run": "cold58-screen-draft-w4/01-local-w4",
+      "arm": "local:w4",
+      "elapsed_s": 69.68570747700142,
+      "passed": true,
+      "decode_tps": 66.8266600861712,
+      "output_tokens": 648,
+      "p95_delta_s": 0.04617334599606693
+    },
+    {
+      "run": "cold58-screen-draft-w4/02-local-w4",
+      "arm": "local:w4",
+      "elapsed_s": 69.90232116099651,
+      "passed": true,
+      "decode_tps": 67.20902652871958,
+      "output_tokens": 648,
+      "p95_delta_s": 0.045674692999455146
+    },
+    {
+      "run": "cold58-screen-draft-w4/03-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.41161887999624,
+      "passed": true,
+      "decode_tps": 62.893300822188785,
+      "output_tokens": 662,
+      "p95_delta_s": 0.06845195399364457
+    },
+    {
+      "run": "cold58-screen-tiles/00-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.31401608199667,
+      "passed": true,
+      "decode_tps": 62.94598175352346,
+      "output_tokens": 662,
+      "p95_delta_s": 0.06948942499730038
+    },
+    {
+      "run": "cold58-screen-tiles/01-all-on",
+      "arm": "all:on",
+      "elapsed_s": 72.82319700000153,
+      "passed": true,
+      "decode_tps": 68.56547677240681,
+      "output_tokens": 2284,
+      "p95_delta_s": 0.05745374799880665
+    },
+    {
+      "run": "cold58-screen-tiles/02-all-on",
+      "arm": "all:on",
+      "elapsed_s": 70.32786267299889,
+      "passed": true,
+      "decode_tps": 69.12370306619927,
+      "output_tokens": 2147,
+      "p95_delta_s": 0.05948603399883723
+    },
+    {
+      "run": "cold58-screen-tiles/03-local-on",
+      "arm": "local:on",
+      "elapsed_s": 70.51481214899832,
+      "passed": true,
+      "decode_tps": 63.1037682397093,
+      "output_tokens": 662,
+      "p95_delta_s": 0.06832386500173016
+    }
+  ],
+  "calibration": [
+    {
+      "run": "00-short-local-on",
+      "stratum": "short:0",
+      "correct": false,
+      "valid": false,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "01-short-local-on",
+      "stratum": "short:0",
+      "correct": false,
+      "valid": false,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "02-short-local-on",
+      "stratum": "short:0",
+      "correct": false,
+      "valid": false,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "03-short-local-on",
+      "stratum": "short:0",
+      "correct": false,
+      "valid": false,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "04-edit-local-on",
+      "stratum": "long:0",
+      "correct": true,
+      "valid": true,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "04-edit-local-on",
+      "stratum": "long:1",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 57999
+    },
+    {
+      "run": "04-edit-local-on",
+      "stratum": "long:2",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 58065
+    },
+    {
+      "run": "05-edit-local-on",
+      "stratum": "long:0",
+      "correct": true,
+      "valid": true,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "05-edit-local-on",
+      "stratum": "long:1",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 57999
+    },
+    {
+      "run": "05-edit-local-on",
+      "stratum": "long:2",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 58065
+    },
+    {
+      "run": "06-edit-local-on",
+      "stratum": "long:0",
+      "correct": true,
+      "valid": true,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "06-edit-local-on",
+      "stratum": "long:1",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 57999
+    },
+    {
+      "run": "06-edit-local-on",
+      "stratum": "long:2",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 58065
+    },
+    {
+      "run": "07-edit-local-on",
+      "stratum": "long:0",
+      "correct": true,
+      "valid": true,
+      "approval_ok": null,
+      "cached": 0
+    },
+    {
+      "run": "07-edit-local-on",
+      "stratum": "long:1",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 57999
+    },
+    {
+      "run": "07-edit-local-on",
+      "stratum": "long:2",
+      "correct": true,
+      "valid": false,
+      "approval_ok": false,
+      "cached": 58065
+    }
+  ]
+}
