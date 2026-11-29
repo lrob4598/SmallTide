@@ -4,6 +4,8 @@ Start here, Neon and Codex. This index reconciles the November 28, 2026 Apollo q
 
 ## Which build?
 
+Integration gate `P0-20261129-merge` passed: [#6 evidence merge](https://github.com/lrob4598/SmallTide/commit/60b97cbeba2237e6afdaa95f8337cb859fa6f5e0) preceded [#7 build merge and verified public baseline](https://github.com/lrob4598/SmallTide/commit/bea6c30febf05dc0bcd5054a5ccbd54ad0caac65). Both README additions are present. The reviewed #7 head `c08d0ef` passed all four CPU loop-detection tests; no GitHub checks were required. The merged crates and kernels match deployed source `0474f40`; experimental resize arithmetic is absent. No tag, deployment, defaults change or GPU trial. Standalone #1 starts here. #4 failed the spill gate and is out of the GPU queue; #5 remains open for the active local route. Reserved trial order: #1 → #3 → #2.
+
 | State | Source and scope |
 |---|---|
 | Public base | Fork `main` and upstream `raspy135/SmallTide` at `9be9d27bee08a1372c1d5e53592e9914efb6c6bb` at review. This is the merge base for both private revisions. |
