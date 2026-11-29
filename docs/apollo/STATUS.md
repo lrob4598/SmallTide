@@ -1,0 +1,35 @@
+# Apollo: what ran and what to review
+
+Evidence through the November 28, 2026 qualification closeout; handoff reviewed November 29. **No engine or profile changes are applied by this branch.** For cold near-limit retrieval with short answers, review the all-tiles pilot. For coding, retain local tiles and adaptive drafting. For the resize release, review refusal semantics before reviewing another speed benchmark.
+
+## Which build?
+
+| State | Source and scope |
+|---|---|
+| Public base | Fork `main` and upstream `raspy135/SmallTide` at `9be9d27bee08a1372c1d5e53592e9914efb6c6bb` at review. This is the merge base for both private revisions. |
+| Last verified deployment | `0474f40f252800ea9dbe7df6ed178ee6d5de2558`: upstream base plus [tool-call loop-detector change and regression test](diffs/01-tool-json.patch). Long repetitions inside tool arguments are not evidence of a generation loop. |
+| Tested privately, not deployed | `437c6e0ac24a6da385f01378d66e9a8185511c21`: direct child of the deployed revision, adding only the [elastic capacity calculation and tests](diffs/02-elastic-resize.patch). No other intervening Apollo commits. |
+| After closeout | No newer deployment or active-profile title wire check verified for this handoff. A saved profile, tested patch, or public diff is not a deployment record. |
+
+Reference: RX 9070 XT (16 GB), Inkling-2-Mini, monitor profile, local V tiles, chunk 512, native NVFP4/MXFP8 experts, k8v4, adaptive DFlash. Qualification target: 131,072 tokens, not 262K. The source IDs above identify the private trees; the patches expose their exact parent-to-child source changes without importing either commit or its ancestry. Inspect in order from the public base. No model weights or executable helper are included.
+
+## Decisions and evidence
+
+| Decision | What the test actually established |
+|---|---|
+| Prepare title-only bypass for the local route | [B3, two trials per arm](evidence/title-B3.json): normal title caching left 22,893 reusable tokens and the next 64-token response took 80.23–80.24 s. Title-only `cache_prompt: false` retained 78,516 and took 4.74–5.12 s; no title took 0.54 s. These are **whole follow-up responses**, not TTFT; title-test TTFT is unknown. Research reports the profile patch generator passed fixture scope and reapplication checks; it is not included or independently re-tested here. Approval bypass was separately approved. |
+| Accept slot arithmetic; hold release | [A-card and A-floor](evidence/resize-sql.json): both grow/shrink cycles restored all 2,331 NVFP4 slots. On refusal at the 256-slot floor, configured capacity stayed fixed but free pages fell from 1,280 to zero. Historical neighbour eviction is unknown. The upstream [pager](../../crates/smalltide-model-inkling2/src/kv_pager.rs) and both private commits have identical pager blob `b29fa8f54dd9e067e6d8d9c07fe7b24dc35809c9`. |
+| Retire the 4,608-page SQL replay | [Cold and BIRCH-conditioned A2 matrices](evidence/resize-sql.json): 32 build-only comparisons, zero emitted-channel differences. Each build failed cold structured SQL 4/4 and passed conditioned SQL 4/4. That does not reconstruct the old run or establish identical internal logits. The remaining release decision is page ownership on predictable refusal. |
+| Keep local/adaptive for coding | [Cold 58K screen and calibration](evidence/coding.json): all 12 cold edits passed; all tiles, draft-off and width four missed the 5% full-workflow gain. Width-four runs decoded at about 67 vs 63 tok/s. At fixed output and 15% decode share, `0.15 × (1 − 63/67) ≈ 0.9%` less wall time is an **estimate**, not a warm measurement. Eight warm code edits passed; none of their approvals qualified. |
+| Keep all tiles as an opt-in cold pilot | [BIRCH L1/L2/V1/V2; held-out CEDAR HL/HV](evidence/prefill.json): near 128K, BIRCH cold prefill fell from about 223 to 113 s, at ~256 MiB of workspace and 26 fewer NVFP4 plus 19 fewer MXFP8 slots in the matched configuration. Not a universal decode win. V1 shrink/regrowth totalled 5.982 s; that is opportunity size, not savings. |
+| Close two unproductive paths | [CPU audit C/D](evidence/source-audit.md): shared expert demand already coalesces at the scheduler. The target direct reader does not assign the same packed tile to multiple waves within its workgroup. Neither result proves zero physical transfer cost or zero reuse across workgroups. The two-fragment idea is a separate compile experiment. |
+
+## Next decisions
+
+1. [Reserve-floor admission](https://github.com/lrob4598/SmallTide/issues/1): refuse before changing mappings, free pages, lost flags or expert capacity.
+2. [Warm sustained coding](https://github.com/lrob4598/SmallTide/issues/2): repair approval calibration, then compare seconds through passing tests and p95 gaps.
+3. [Approval-time shrink guard](https://github.com/lrob4598/SmallTide/issues/3): change only request-time shrink eligibility, price approval and resumed turn together.
+4. [Two-fragment V reader](https://github.com/lrob4598/SmallTide/issues/4): compile first; spills or inadequate occupancy stop the proposal.
+5. [Title deployment check](https://github.com/lrob4598/SmallTide/issues/5): one valid active local title with boolean `false` on the wire. Rollback removes only that title override.
+
+The JSON extracts above are numeric or categorical selections, not raw prompts or transcripts. This public packet supports decision review, not bit-for-bit replication of private sessions.

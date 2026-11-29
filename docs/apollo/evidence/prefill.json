@@ -1,0 +1,70 @@
+{
+  "runs": [
+    {
+      "trial": "HL",
+      "initial_nvfp4": 2332,
+      "initial_mxfp8": 322,
+      "prompt": 127724,
+      "prefill_s": 223.58,
+      "elapsed": 237.41968120299862,
+      "correct": true,
+      "tool_attempts": 1
+    },
+    {
+      "trial": "HV",
+      "initial_nvfp4": 2307,
+      "initial_mxfp8": 304,
+      "prompt": 127724,
+      "prefill_s": 112.66,
+      "elapsed": 129.02503752100165,
+      "correct": true,
+      "tool_attempts": 2
+    },
+    {
+      "trial": "L1",
+      "initial_nvfp4": 2331,
+      "initial_mxfp8": 321,
+      "prompt": 127726,
+      "prefill_s": 222.8,
+      "elapsed": 242.71967346100064,
+      "correct": true,
+      "tool_attempts": 2
+    },
+    {
+      "trial": "L2",
+      "initial_nvfp4": 2331,
+      "initial_mxfp8": 321,
+      "prompt": 127726,
+      "prefill_s": 223.5,
+      "elapsed": 243.54954108699894,
+      "correct": true,
+      "tool_attempts": 2
+    },
+    {
+      "trial": "V1",
+      "initial_nvfp4": 2305,
+      "initial_mxfp8": 302,
+      "prompt": 127726,
+      "prefill_s": 112.22,
+      "elapsed": 127.86251041799915,
+      "correct": true,
+      "tool_attempts": 1
+    },
+    {
+      "trial": "V2",
+      "initial_nvfp4": 2305,
+      "initial_mxfp8": 302,
+      "prompt": 127726,
+      "prefill_s": 112.83,
+      "elapsed": 128.02872045000186,
+      "correct": true,
+      "tool_attempts": 1
+    }
+  ],
+  "V1_shrink_then_regrow_ms": [
+    2014,
+    1953,
+    2015
+  ],
+  "additional_all_workspace_bytes": 268468224
+}
