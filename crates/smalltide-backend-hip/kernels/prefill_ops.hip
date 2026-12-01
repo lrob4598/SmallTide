@@ -1384,7 +1384,7 @@ extern "C" __global__ void smalltide_attn_prefill_wmma(
 extern "C" __global__ void smalltide_kv_v_tiles_f16(
     uint4* __restrict__ vt16, const uint8_t* __restrict__ v_cache, const float* __restrict__ v_scales,
     uint32_t n_kv_heads, uint32_t max_seq, uint32_t window, uint32_t key_lo, uint32_t key_hi,
-    const uint32_t* __restrict__ page_table, uint32_t v_q4
+    const uint32_t* __restrict__ page_table, uint32_t v_q4, uint32_t tile_base
 ) {
     uint32_t kvh = blockIdx.x, d = threadIdx.x;
     uint32_t k0 = key_lo + blockIdx.y * 16u;
@@ -1409,7 +1409,7 @@ extern "C" __global__ void smalltide_kv_v_tiles_f16(
         }
         h[r >> 3][r & 7u] = (_Float16)v;
     }
-    uint4* dst = vt16 + ((static_cast<size_t>(ring0 >> 4) * n_kv_heads + kvh) * 128u + d) * 2u;
+    uint4* dst = vt16 + ((static_cast<size_t>((ring0 - tile_base) >> 4) * n_kv_heads + kvh) * 128u + d) * 2u;
     dst[0] = __builtin_bit_cast(uint4, h[0]);
     dst[1] = __builtin_bit_cast(uint4, h[1]);
 }
@@ -1420,7 +1420,8 @@ extern "C" __global__ void smalltide_attn_prefill_wmma_vt(
     const float* __restrict__ k_scales, const uint8_t* __restrict__ v_cache, const float* __restrict__ v_scales,
     const float* __restrict__ rel_table, const float* __restrict__ sinks, uint32_t n_q_heads, uint32_t n_kv_heads,
     uint32_t max_seq, uint32_t window, uint32_t pos0, uint32_t rel_extent, float inv_sqrt_d, uint32_t rows,
-    const uint32_t* __restrict__ page_table, uint32_t v_q4, const uint4* __restrict__ vt16
+    const uint32_t* __restrict__ page_table, uint32_t v_q4, const uint4* __restrict__ vt16,
+    float* __restrict__ state, uint32_t band_lo, uint32_t band_hi, uint32_t first_band, uint32_t last_band
 ) {
     const float LOG2E = 1.4426950408889634f;
     uint32_t kvh = blockIdx.x;
@@ -1459,7 +1460,8 @@ extern "C" __global__ void smalltide_attn_prefill_wmma_vt(
     // invariance: prefix-cache restores must reproduce a cold prefill bit for bit).
     uint32_t key_lo = lo_first & ~15u;     // smallest window start (positions grow with m)
     uint32_t key_hi = p_last;              // inclusive
-    uint32_t n_tiles = (key_hi - key_lo) / 16u + 1u;
+    if (state != nullptr) { key_lo = max(key_lo, band_lo); key_hi = min(key_hi, band_hi); }
+    uint32_t n_tiles = key_hi >= key_lo ? (key_hi - key_lo) / 16u + 1u : 0u;
     uint32_t tile0 = key_lo / 16u;
 
     // A fragment of Q (row m = l % 16, dims half*8 + 16c .. +8), pre-scaled to the log2 domain.
@@ -1489,6 +1491,17 @@ extern "C" __global__ void smalltide_attn_prefill_wmma_vt(
     #pragma unroll
     for (uint32_t c = 0u; c < 8u; ++c) o[c] = (st_float8){};
 
+    if (state != nullptr && first_band == 0u) {
+        for (uint32_t i = 0; i < 8u; ++i) {
+            uint32_t mi = half_ * 8u + i;
+            if (q_base + mi < nq) {
+                size_t base = ((static_cast<size_t>(s_t[mi]) * n_q_heads + s_qh[mi]) * 4u + warp) * 145u;
+                m_run[i] = state[base + 144u];
+                l_run[i] = state[base + 128u + nl];
+                for (uint32_t c = 0; c < 8u; ++c) o[c][i] = state[base + c * 16u + nl];
+            }
+        }
+    }
     uint32_t first = (warp + AW_WARPS - (tile0 % AW_WARPS)) % AW_WARPS;
     for (uint32_t tile = first; tile < n_tiles; tile += AW_WARPS) {
         uint32_t k0 = key_lo + tile * 16u;
@@ -1545,7 +1558,7 @@ extern "C" __global__ void smalltide_attn_prefill_wmma_vt(
         }
         // The V tile comes pre-decoded (smalltide_kv_v_tiles_f16): [tile][head][dim][16 keys] f16,
         // so this lane's 8 keys of one dim are a single 16-byte load - no decode, no LDS staging.
-        const uint4* vtile = vt16 + (static_cast<size_t>(ring0 >> 4) * n_kv_heads + kvh) * 256u;
+        const uint4* vtile = vt16 + (static_cast<size_t>((ring0 - (state != nullptr ? band_lo : 0u)) >> 4) * n_kv_heads + kvh) * 256u;
         __builtin_amdgcn_wave_barrier();
         __builtin_amdgcn_fence(__ATOMIC_SEQ_CST, "wavefront");
         st_half8 pa;
@@ -1560,6 +1573,18 @@ extern "C" __global__ void smalltide_attn_prefill_wmma_vt(
         __builtin_amdgcn_fence(__ATOMIC_SEQ_CST, "wavefront");
     }
 
+    if (state != nullptr && last_band == 0u) {
+        for (uint32_t i = 0; i < 8u; ++i) {
+            uint32_t mi = half_ * 8u + i;
+            if (q_base + mi < nq) {
+                size_t base = ((static_cast<size_t>(s_t[mi]) * n_q_heads + s_qh[mi]) * 4u + warp) * 145u;
+                if (nl == 0u) state[base + 144u] = m_run[i];
+                state[base + 128u + nl] = l_run[i];
+                for (uint32_t c = 0; c < 8u; ++c) state[base + c * 16u + nl] = o[c][i];
+            }
+        }
+        return;
+    }
     // Row sums over the 16 key lanes; publish (m, l, O) per warp.
     #pragma unroll
     for (uint32_t i = 0u; i < 8u; ++i) {

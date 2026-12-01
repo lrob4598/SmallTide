@@ -30,6 +30,7 @@ pub(crate) struct PrefillScratch {
     /// global layer's whole context (256 bytes per position and KV head: 268 MiB at 128K).
     v_tiles_local: Option<DeviceBuf>,
     v_tiles_global: Option<DeviceBuf>,
+    rolling_state: Option<DeviceBuf>,
     cur: DeviceBuf,
     embed: DeviceBuf,
     inp_sa: DeviceBuf,
@@ -84,6 +85,22 @@ pub(crate) struct PrefillScratch {
 
 const VERIFY_ATTN_SPLITS: usize = 16;
 
+fn global_vtiles_enabled(mode: &str) -> bool {
+    mode != "0" && mode != "local" && mode != "rolling-8k"
+}
+
+#[cfg(test)]
+mod vtiles_tests {
+    use super::global_vtiles_enabled;
+
+    #[test]
+    fn rolling_does_not_allocate_the_full_global_workspace() {
+        assert!(!global_vtiles_enabled("rolling-8k"));
+        assert!(global_vtiles_enabled("all"));
+        assert!(!global_vtiles_enabled("local"));
+    }
+}
+
 impl PrefillScratch {
     /// `global_ctx`: the longest global context of any lane (sizes the global V-tile scratch).
     pub(crate) fn new<B: ComputeBackend>(b: &B, cfg: &smalltide_core::Inkling2Config, global_ctx: usize) -> Result<Self> {
@@ -110,12 +127,20 @@ impl PrefillScratch {
             None
         };
         let v_tiles_global_cap = global_ctx.min(131_072);
-        let v_tiles_global = if v_tiles != "0" && v_tiles != "local" && v_tiles_global_cap > 0 {
+        let v_tiles_global = if v_tiles == "rolling-8k" && global_ctx > 0 {
+            Some(b.alloc_device(8192 * cfg.num_key_value_heads * 256)?)
+        } else if global_vtiles_enabled(&v_tiles) && v_tiles_global_cap > 0 {
             Some(b.alloc_device((v_tiles_global_cap + 16) * cfg.num_key_value_heads * 256)?)
         } else {
             None
         };
         let moe_tmp = f(m * 8 * h)?;
+        let rolling_state = if v_tiles == "rolling-8k" && global_ctx > 0 {
+            Some(f(m * cfg.num_attention_heads * 4 * 145)?)
+        } else { None };
+        eprintln!("attention vtiles mode={} local_bytes={} global_bytes={} rolling_state_bytes={}",
+            v_tiles, v_tiles_local.map_or(0, |v| v.size_bytes),
+            v_tiles_global.map_or(0, |v| v.size_bytes), rolling_state.map_or(0, |v| v.size_bytes));
         let po_bytes = crate::engine::MAX_BATCH_ROWS * cfg.num_attention_heads * VERIFY_ATTN_SPLITS * cfg.head_dim * 4;
         let pm_bytes = crate::engine::MAX_BATCH_ROWS * cfg.num_attention_heads * VERIFY_ATTN_SPLITS * 4;
         // During m <= MAX_BATCH_ROWS (64), moe_tmp only uses 64*8*H*4 = 4.5 MiB,
@@ -141,6 +166,7 @@ impl PrefillScratch {
         Ok(Self {
             v_tiles_local,
             v_tiles_global,
+            rolling_state,
             cur: f(m * h)?,
             embed: f(m * h)?,
             inp_sa: f(m * h)?,
@@ -208,6 +234,9 @@ impl PrefillScratch {
             let _ = b.free_device(self.attn_part_o);
             let _ = b.free_device(self.attn_part_m);
             let _ = b.free_device(self.attn_part_l);
+        }
+        for d in [self.v_tiles_local, self.v_tiles_global, self.rolling_state].into_iter().flatten() {
+            let _ = b.free_device(d);
         }
         let _ = b.free_pinned(self.embed_host);
         let _ = b.free_pinned(self.img_host);
@@ -1074,6 +1103,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                         inv_sqrt_d: 1.0 / (hd as f32).sqrt(),
                         v_q4: ls.v_q4,
                         v_tiles: None,
+                        rolling_state: None,
                     };
                     b.attn_prefill_fp8_split(
                         row_range(pf.attn_out, off, w, q_dim),
@@ -1109,8 +1139,9 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                     } else if is_local {
                         pf.v_tiles_local.filter(|b| st.max_seq % 16 == 0 && st.max_seq * nkv * 256 <= b.size_bytes)
                     } else {
-                        pf.v_tiles_global.filter(|b| (pos0 + m + 16) * nkv * 256 <= b.size_bytes)
+                        pf.v_tiles_global.filter(|b| pf.rolling_state.is_some() || (pos0 + m + 16) * nkv * 256 <= b.size_bytes)
                     },
+                    rolling_state: if !is_local && m > 64 { pf.rolling_state } else { None },
                 };
                 if m <= crate::engine::MAX_BATCH_ROWS {
                     b.attn_prefill_fp8_split(
