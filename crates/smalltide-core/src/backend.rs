@@ -121,6 +121,8 @@ pub struct PrefillAttnParams {
     /// and KV head, indexed by ring slot / 16 (local) or position / 16 (global). `None`: the
     /// attention kernel decodes V itself (the same values).
     pub v_tiles: Option<DeviceBuf>,
+    /// Stripe-preserving continuation storage for a rolling global V workspace.
+    pub rolling_state: Option<DeviceBuf>,
 }
 
 /// Expert-grouped MoE launch for prefill (see `moe_grouped`).

@@ -130,8 +130,11 @@ fn default_max_tokens() -> usize {
     })
 }
 
+use smalltide_model_inkling2::engine::VerifyRowReads;
+
 enum EngineCommand {
     Generate {
+        request_id: String,
         prompt_text: String,
         is_chat: bool,
         /// Chat only: the prompt already opens this tool's call (`tool_choice` names a function).
@@ -536,6 +539,8 @@ fn detect_loop(tokens: &[u32], in_thinking: bool, in_tool_call: bool) -> Option<
 
 struct ActiveReq {
     lane: usize,
+    request_id: String,
+    verify_rows: VerifyRowReads,
     /// Fold this request's routing into the routing history when it ends.
     learn_routing: bool,
     /// Where the decode time went (for the `[req]` line): draft-verify steps with their draft and
@@ -801,6 +806,10 @@ fn finish_req(
             eprintln!("[req] lane {lane}: decode time: {}", parts.join(" | "));
         }
     }
+    eprintln!(
+        "[sampler-rows] id={} single_lane_argmax_rows={} single_lane_compact_rows={} single_lane_full_rows={}",
+        req.request_id, req.verify_rows.argmax, req.verify_rows.compact, req.verify_rows.full,
+    );
     let gen_len = req.generated.len();
     let tps = req.finish(hit);
     let probe = json!({
@@ -1158,6 +1167,7 @@ fn engine_worker_loop(
             let free: Vec<usize> = (0..n_lanes).filter(|&l| active[l].is_none()).collect();
             if !free.is_empty() {
                 let Some(EngineCommand::Generate {
+                    request_id,
                     prompt_text,
                     is_chat,
                     forced_tool,
@@ -1206,6 +1216,7 @@ fn engine_worker_loop(
                     if fits.is_empty() {
                         // Only a busy (larger) lane can hold this prompt: wait for it.
                         queue.push_front(EngineCommand::Generate {
+                            request_id,
                             prompt_text,
                             is_chat,
                             forced_tool,
@@ -1272,7 +1283,7 @@ fn engine_worker_loop(
                             };
                         let _ = event_tx.send(StreamEvent::Admitted);
                         if let Some(req) = admit(
-                            &mut engine, &tok, &mut pc, lane, plan, prompt_ids, is_chat, forced_tool,
+                            &mut engine, &tok, &mut pc, lane, plan, prompt_ids, request_id, is_chat, forced_tool,
                             single_tool_call, max_tokens, sampling, stop_strings, cache_prompt, learn_routing,
                             drafter_coherent_in, event_tx, &mut last_prefill_tok_s, &mut last_prefill_info,
                             vision.as_ref(), &images, &image_starts,
@@ -1774,7 +1785,7 @@ fn engine_worker_loop(
                                 match engine.verify_for_sampling(&block, req.pos, greedy) {
                                     Err(e) => Err(("verify forward error", e.to_string())),
                                     Ok(()) => engine
-                                        .verify_sample_with_q(&block, &q_dists, &req.sampling, &req.generated)
+                                        .verify_sample_with_q_counted(&block, &q_dists, &req.sampling, &req.generated, &mut req.verify_rows)
                                         .map_err(|e| ("verify sample error", e.to_string())),
                                 };
                             match vres {
@@ -1891,6 +1902,7 @@ fn admit(
     lane: usize,
     plan: PrefixPlan,
     prompt_ids: Vec<u32>,
+    request_id: String,
     is_chat: bool,
     forced_tool: Option<String>,
     single_tool_call: bool,
@@ -2097,6 +2109,8 @@ fn admit(
     };
     Some(ActiveReq {
         lane,
+        request_id,
+        verify_rows: VerifyRowReads::default(),
         prompt_key: prompt_ids[..end.saturating_sub(1)].to_vec(),
         learn_routing,
         t_steps: (0, 0.0, 0.0),
@@ -2390,10 +2404,16 @@ fn handle_client(mut stream: TcpStream, cmd_tx: Sender<EngineCommand>) {
             let is_stream = req.stream.unwrap_or(false);
             let req_id = format!("chatcmpl-st-{}", REQ_COUNTER.fetch_add(1, Ordering::Relaxed));
             let created = unix_secs();
+            eprintln!(
+                "[sampler] id={req_id} supplied_temperature={:?} supplied_top_k={:?} supplied_top_p={:?} supplied_repetition_penalty={:?} effective_temperature={} effective_top_k={} effective_top_p={} effective_repetition_penalty={} seed={}",
+                req.temperature, req.top_k, req.top_p, req.repetition_penalty,
+                sampling.temperature, sampling.top_k, sampling.top_p, sampling.repetition_penalty, sampling.seed,
+            );
 
             let (ev_tx, ev_rx) = mpsc::channel();
             if cmd_tx
                 .send(EngineCommand::Generate {
+                    request_id: req_id.clone(),
                     prompt_text,
                     is_chat: true,
                     forced_tool,
@@ -2680,6 +2700,7 @@ fn handle_client(mut stream: TcpStream, cmd_tx: Sender<EngineCommand>) {
             let (ev_tx, ev_rx) = mpsc::channel();
             if cmd_tx
                 .send(EngineCommand::Generate {
+                    request_id: req_id.clone(),
                     prompt_text,
                     is_chat: false,
                     forced_tool: None,

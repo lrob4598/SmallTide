@@ -69,6 +69,12 @@ pub struct SamplingParams {
     pub seed: u64,
 }
 
+impl SamplingParams {
+    fn target_candidates(&self, vocab: usize) -> usize {
+        if self.top_k == 0 { vocab } else { self.top_k.min(vocab) }
+    }
+}
+
 impl Default for SamplingParams {
     fn default() -> Self {
         Self {
@@ -79,6 +85,14 @@ impl Default for SamplingParams {
             seed: 42,
         }
     }
+}
+
+/// Rows transferred for single-lane speculative target sampling.
+#[derive(Default)]
+pub struct VerifyRowReads {
+    pub argmax: usize,
+    pub compact: usize,
+    pub full: usize,
 }
 
 /// Rewindable sequence state (local KV rings + short-conv histories, plus optional DSpark drafter
@@ -3191,7 +3205,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                         }
                         return Ok(vec![(best_id, 1.0)]);
                     }
-                } else if cnt > 0 && cnt <= FILTER_CAP {
+                } else if p.top_k != 0 && cnt > 0 && cnt <= FILTER_CAP {
                     let inv_t = 1.0 / p.temperature;
                     let mut cands = Vec::with_capacity(cnt);
                     for j in 0..cnt {
@@ -3199,7 +3213,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                         let v = f32::from_bits(word(val_base + r * FILTER_CAP + j));
                         cands.push((id, v * inv_t));
                     }
-                    return Ok(finalize_probs(cands, p.top_k.clamp(1, vocab), p.top_p));
+                    return Ok(finalize_probs(cands, p.target_candidates(vocab), p.top_p));
                 }
                 let mut row = vec![0.0f32; vocab];
                 let bytes: &mut [u8] = unsafe {
@@ -3318,7 +3332,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
     /// - When `temperature > 0` and `repetition_penalty == 1.0`, runs GPU `logits_filter_rows`
     ///   (extracting only entries within `20 * T` of `row_max`, ~16 KB D2H instead of 6.4 MB!)
     ///   and performs exact rejection sampling (`q(d) = 1`) on the compact candidates, falling
-    ///   back to full-row D2H only if a row overflows 256 candidates.
+    ///   back to full-row D2H for empty or overflowing rows. Disabled top-k always reads full rows.
     /// - Otherwise, reads back the `block.len()` logit rows in one D2H copy and runs exact
     ///   rejection sampling for deterministic drafter proposals (`q(d) = 1`).
     ///
@@ -3343,11 +3357,23 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         params: &SamplingParams,
         recent_tokens: &[u32],
     ) -> Result<(usize, u32)> {
+        self.verify_sample_with_q_counted(block, q_dists, params, recent_tokens, &mut VerifyRowReads::default())
+    }
+
+    pub fn verify_sample_with_q_counted(
+        &mut self,
+        block: &[u32],
+        q_dists: &[Option<Vec<(u32, f32)>>],
+        params: &SamplingParams,
+        recent_tokens: &[u32],
+        reads: &mut VerifyRowReads,
+    ) -> Result<(usize, u32)> {
         let m = block.len();
         let n = m.saturating_sub(1);
         let no_rep = (params.repetition_penalty - 1.0).abs() < 1e-6;
         if params.temperature <= 0.0 && no_rep {
             let am = self.rows_argmax(m)?;
+            reads.argmax += m;
             let mut c = 0usize;
             while c < n && block[c + 1] == am[c] {
                 c += 1;
@@ -3359,7 +3385,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         let s = self.tide.compute_stream;
         let bl = self.batch_logits.expect("batch logits");
 
-        if params.temperature > 0.0 && no_rep {
+        if params.temperature > 0.0 && no_rep && params.top_k != 0 {
             if self.argmax_rows_buf.is_none() {
                 self.argmax_rows_buf = Some(self.backend.alloc_device(ARGMAX_FILTER_BUF_BYTES)?);
             }
@@ -3386,7 +3412,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
             let val_base = MAX_BATCH_ROWS + MAX_BATCH_ROWS * FILTER_CAP;
             let inv_t = 1.0 / params.temperature;
 
-            let row_probs = |r: usize| -> Result<Vec<(u32, f32)>> {
+            let mut row_probs = |r: usize| -> Result<Vec<(u32, f32)>> {
                 let cnt = word(r) as usize;
                 if cnt > 0 && cnt <= FILTER_CAP {
                     let mut cands = Vec::with_capacity(cnt);
@@ -3395,7 +3421,8 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                         let v = f32::from_bits(word(val_base + r * FILTER_CAP + j));
                         cands.push((id, v * inv_t));
                     }
-                    Ok(finalize_probs(cands, params.top_k.clamp(1, vocab), params.top_p))
+                    reads.compact += 1;
+                    Ok(finalize_probs(cands, params.target_candidates(vocab), params.top_p))
                 } else {
                     // Rare overflow (> 256 tokens within 20*T of max): read just this single row.
                     let mut row = vec![0.0f32; vocab];
@@ -3403,6 +3430,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
                         std::slice::from_raw_parts_mut(row.as_mut_ptr() as *mut u8, vocab * 4)
                     };
                     self.backend.memcpy_d2h_sync(bytes, bl.slice(r * vocab * 4, vocab * 4), 0, s)?;
+                    reads.full += 1;
                     Ok(row_target_probs(&mut row, params, &[], &[]))
                 }
             };
@@ -3449,6 +3477,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         };
         self.backend.memcpy_d2h_sync(raw_bytes, bl.slice(0, m * vocab * 4), 0, s)?;
 
+        reads.full += m;
         Ok(verify_sample_rows_with_q(&mut all_logits, vocab, block, q_dists, params, recent_tokens, &mut self.rng_state))
     }
 
@@ -4664,7 +4693,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
             .enumerate()
             .map(|(i, &v)| (i as u32, v * inv_t))
             .collect();
-        let k = params.top_k.clamp(1, vocab);
+        let k = params.target_candidates(vocab);
         indexed.select_nth_unstable_by(k - 1, |a, b| b.1.total_cmp(&a.1));
         indexed.truncate(k);
         indexed.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -4681,7 +4710,7 @@ impl<B: ComputeBackend> Inkling2Engine<B> {
         for (i, (_, p)) in indexed.iter_mut().enumerate() {
             *p *= inv_sum;
             cum += *p;
-            if cum >= params.top_p {
+            if params.top_p < 1.0 && cum >= params.top_p {
                 cut = i + 1;
                 break;
             }
@@ -4773,7 +4802,7 @@ fn finalize_probs(mut indexed: Vec<(u32, f32)>, k: usize, top_p: f32) -> Vec<(u3
     for (i, (_, p)) in indexed.iter_mut().enumerate() {
         *p *= inv_sum;
         cum += *p;
-        if cum >= top_p {
+        if top_p < 1.0 && cum >= top_p {
             cut = i + 1;
             break;
         }
@@ -4826,7 +4855,14 @@ fn row_target_probs(
     }
 
     let inv_t = 1.0 / params.temperature;
-    let k = params.top_k.clamp(1, vocab);
+    let k = params.target_candidates(vocab);
+    if params.top_k == 0 {
+        let all_scores = logits.iter().enumerate()
+            .map(|(id, &score)| (id as u32, score * inv_t))
+            .collect();
+        return finalize_probs(all_scores, k, params.top_p);
+    }
+
     let mut max_raw = f32::NEG_INFINITY;
     for &v in logits.iter() {
         if v > max_raw {
@@ -4944,6 +4980,32 @@ pub(crate) fn verify_sample_rows_with_q(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disabled_top_k_keeps_tail_and_still_honors_top_p() {
+        let mut logits = [0.0f32; 42];
+        logits[40] = -21.0;
+        logits[41] = -26.0;
+        let mut params = SamplingParams { temperature: 1.0, top_p: 1.0, ..SamplingParams::default() };
+        assert_eq!(row_target_probs(&mut logits, &params, &[], &[]).len(), 40);
+        params.top_k = 1;
+        assert_eq!(row_target_probs(&mut logits, &params, &[], &[]).len(), 1);
+        params.top_k = 0;
+        assert_eq!(params.target_candidates(logits.len()), 42);
+        let probs = row_target_probs(&mut logits, &params, &[], &[]);
+        assert_eq!(probs.len(), 42);
+        for token in [40, 41] {
+            assert!(probs.iter().any(|&(id, probability)| id == token && probability > 0.0));
+        }
+        let mut near_ties = [0.0; 64];
+        params.top_p = 0.95;
+        let wide = row_target_probs(&mut near_ties, &params, &[], &[]);
+        params.top_k = 40;
+        let narrow = row_target_probs(&mut near_ties, &params, &[], &[]);
+        assert!(wide.len() > 40);
+        assert!(narrow.len() <= 40);
+        assert!(wide.len() < near_ties.len());
+    }
 
     #[test]
     fn verify_sample_exact_target_distribution() {

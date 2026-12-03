@@ -2737,14 +2737,26 @@ impl ComputeBackend for HipBackend {
             if let Some(vt) = pp.v_tiles {
                 // Pre-decode the V tiles of every key the rows can see, then attend reading them.
                 let lo0 = if pp.window != 0 && pp.pos0 + 1 > pp.window { pp.pos0 + 1 - pp.window } else { 0 };
-                let (mut key_lo, mut key_hi) = ((lo0 & !15) as u32, (pp.pos0 + pp.rows - 1) as u32);
-                let n_tiles = (key_hi - key_lo) / 16 + 1;
                 let mut vtp = self.dev_ptr(vt)?;
-                let mut targs = [p(&mut vtp), p(&mut e), p(&mut f), p(&mut nkv), p(&mut ms), p(&mut win), p(&mut key_lo), p(&mut key_hi), p(&mut pt), p(&mut vq4)];
-                self.launch(self.kernels.kv_v_tiles_f16, (nkv, n_tiles, 1), 128, &mut targs, stream, "launch(kv_v_tiles_f16)")?;
-                let mut args = [p(&mut a), p(&mut b), p(&mut c), p(&mut d), p(&mut e), p(&mut f), p(&mut g), p(&mut h),
-                    p(&mut nq), p(&mut nkv), p(&mut ms), p(&mut win), p(&mut p0), p(&mut re), p(&mut isd), p(&mut rows), p(&mut pt), p(&mut vq4), p(&mut vtp)];
-                return self.launch(self.kernels.attn_prefill_wmma_vt, (nkv, nqv.div_ceil(16), 1), 128, &mut args, stream, "launch(attn_prefill_wmma_vt)");
+                let mut state = self.opt_dev_ptr(pp.rolling_state)?;
+                let rolling = pp.rolling_state.is_some();
+                let end = (pp.pos0 + pp.rows - 1) as u32;
+                let mut key_lo = (lo0 & !15) as u32;
+                loop {
+                    let mut key_hi = if rolling { end.min(key_lo + 8191) } else { end };
+                    let mut base = if rolling { key_lo } else { 0 };
+                    let mut first = (key_lo == 0) as u32;
+                    let mut last = (key_hi == end) as u32;
+                    let n_tiles = (key_hi - key_lo) / 16 + 1;
+                    let mut targs = [p(&mut vtp), p(&mut e), p(&mut f), p(&mut nkv), p(&mut ms), p(&mut win), p(&mut key_lo), p(&mut key_hi), p(&mut pt), p(&mut vq4), p(&mut base)];
+                    self.launch(self.kernels.kv_v_tiles_f16, (nkv, n_tiles, 1), 128, &mut targs, stream, "launch(kv_v_tiles_f16)")?;
+                    let mut args = [p(&mut a), p(&mut b), p(&mut c), p(&mut d), p(&mut e), p(&mut f), p(&mut g), p(&mut h),
+                        p(&mut nq), p(&mut nkv), p(&mut ms), p(&mut win), p(&mut p0), p(&mut re), p(&mut isd), p(&mut rows), p(&mut pt), p(&mut vq4), p(&mut vtp), p(&mut state), p(&mut key_lo), p(&mut key_hi), p(&mut first), p(&mut last)];
+                    self.launch(self.kernels.attn_prefill_wmma_vt, (nkv, nqv.div_ceil(16), 1), 128, &mut args, stream, "launch(attn_prefill_wmma_vt)")?;
+                    if last != 0 { break; }
+                    key_lo += 8192;
+                }
+                return Ok(());
             }
             let mut args = [p(&mut a), p(&mut b), p(&mut c), p(&mut d), p(&mut e), p(&mut f), p(&mut g), p(&mut h),
                 p(&mut nq), p(&mut nkv), p(&mut ms), p(&mut win), p(&mut p0), p(&mut re), p(&mut isd), p(&mut rows), p(&mut pt), p(&mut vq4)];
